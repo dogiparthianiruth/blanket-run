@@ -80,14 +80,12 @@
   function openModal(m) {
     setMode(m);
     modal.hidden = false;
-    document.body.style.overflow = "hidden";
     var first = form.querySelector("input:not([type=hidden])");
     setTimeout(function () { if (first) first.focus(); }, 60);
   }
 
   function closeModal() {
     modal.hidden = true;
-    document.body.style.overflow = "";
   }
 
   document.querySelectorAll("[data-auth]").forEach(function (btn) {
