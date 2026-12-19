@@ -239,6 +239,12 @@ Resources:
 
   BackendFunction:
     Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: python3.13
+      BuildProperties:
+        # Renamed from requirements.txt so Vercel does not detect backend/src/ as a service root.
+        # SAM will use this file when building the Lambda package.
+        RequirementsFile: lambda-requirements.txt
     Properties:
       FunctionName: !Sub '${AWS::StackName}-api'
       Policies:
