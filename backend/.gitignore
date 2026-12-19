@@ -8,3 +8,8 @@ __pycache__/
 venv/
 .env
 samconfig.toml
+
+# Local SQLite database (contains test/user data — never commit)
+*.db
+*.db-shm
+*.db-wal
