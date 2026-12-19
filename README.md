@@ -2,17 +2,82 @@
 
 **Donate warmth. Deliver hope.**
 
-Blanket Run connects winter-supply donors, shelters and delivery volunteers on one platform. A donor lists items, a shelter posts a request, the system matches them automatically, and a volunteer claims and completes the delivery — with every status update visible to all three parties in real time.
+Blanket Run connects winter-supply donors, shelters and delivery volunteers on one shared platform. A donor lists items, a shelter posts a request, the system matches them automatically, and a volunteer claims and completes the delivery — with every status update visible in real time.
 
 Built for **WeMakeDevs Winter Hacks 2026**.
 
 ---
 
-## Quick start (local development)
+## Features
 
-You need **Python 3.11+** and a modern browser. No AWS account, no Docker, no extra tooling.
+| Role | Capabilities |
+|---|---|
+| **Donor** | Register, list donations with pickup address, track status through to delivery, cancel unmatched donations |
+| **Shelter** | Register with shelter profile, post supply requests with urgency, view available donations, track fulfilment progress |
+| **Volunteer** | View available delivery tasks, claim a task (atomic — only one volunteer wins), update status through Picked Up → In Transit → Delivered |
 
-### 1 — Set up the Python environment
+**Platform features**
+
+- Automatic donation ↔ request matching by item type and urgency priority
+- Partial-quantity matching (donation of 10 can fill a request of 5, leaving 5 available)
+- Duplicate-claim prevention enforced server-side with `SELECT FOR UPDATE` + serializable isolation
+- Role-based access control on every API route
+- Address privacy: volunteers see only a coarse area before claiming; exact address revealed only after a successful claim
+
+---
+
+## Technology stack
+
+| Layer | Local development | Production (Vercel) |
+|---|---|---|
+| Frontend | Plain HTML / CSS / JS (no build step) | Vercel static hosting |
+| API | Flask + SQLite (`backend/local_server.py`) | Flask on Vercel Python Functions (`api/index.py`) |
+| Database | SQLite (local file) | PostgreSQL on [Neon](https://neon.tech) (free tier) |
+| Auth | HS256 JWT, PBKDF2-SHA256 passwords | Same — secret from `JWT_SECRET` env var |
+| AWS path | Preserved in `backend/` | SAM deploy when ready (`backend/template.yaml`) |
+
+---
+
+## Repository structure
+
+```
+blanket-run/
+│
+├── api/
+│   └── index.py              ← Vercel Python Function (Flask, PostgreSQL)
+│
+├── frontend/                 ← All HTML/CSS/JS — no build step
+│   ├── index.html            Landing page + auth modal
+│   ├── donor.html / .js      Donor dashboard
+│   ├── shelter.html / .js    Shelter dashboard
+│   ├── volunteer.html / .js  Volunteer dashboard
+│   ├── style.css             Design system (winter theme)
+│   ├── config.js             API_BASE switch (local ↔ Vercel)
+│   ├── api.js                Fetch wrapper — all backend calls
+│   ├── auth-ui.js            Landing page auth modal + live stats
+│   └── common.js             Shared UI helpers
+│
+├── backend/                  ← AWS production path (preserved)
+│   ├── local_server.py       Flask + SQLite local dev server
+│   ├── src/
+│   │   ├── app.py            AWS Lambda handler
+│   │   └── domain.py         Pure domain logic (shared)
+│   ├── tests/                8 unit tests (all pass)
+│   ├── template.yaml         AWS SAM / CloudFormation
+│   └── requirements.txt      boto3 (AWS runtime)
+│
+├── requirements.txt          ← Vercel reads this (flask, flask-cors, psycopg2-binary)
+├── vercel.json               Routing: /api/* → Flask function, /* → frontend/
+├── .env.example              Every required env var documented
+├── .gitignore
+└── README.md
+```
+
+---
+
+## Local development (SQLite, no cloud needed)
+
+### 1. Set up Python environment
 
 ```powershell
 cd backend
@@ -21,128 +86,149 @@ py -m venv .venv
 pip install flask flask-cors boto3
 ```
 
-If PowerShell blocks the activation script, run this first (applies to the current terminal only):
+If PowerShell blocks activation:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 ```
 
-### 2 — Start the backend
+### 2. Start the local server
 
 ```powershell
-# From the backend/ directory, with the venv active:
+# From backend/ with venv active
 python local_server.py
 ```
 
-You should see:
+Server starts on `http://localhost:5000`. The SQLite database is created automatically.
 
-```
-✅  Blanket Run local server starting on http://localhost:5000
-   Database: ...\backend\blanket_run_local.db
-   Press Ctrl+C to stop.
-```
+### 3. Open the frontend
 
-The SQLite database file is created automatically on first start. Leave the terminal open.
+In `frontend/config.js`, confirm `LOCAL_MODE = true`. Then open `frontend/index.html` with VS Code Live Server or double-click it.
 
-### 3 — Open the frontend
-
-Open `frontend/index.html` in your browser. The simplest way is the **Live Server** extension in VS Code (right-click → *Open with Live Server*). You can also just double-click the file — it works as a plain `file://` URL because the backend serves CORS headers for `*`.
-
-> `frontend/config.js` already points to `http://localhost:5000`. No changes needed for local dev.
-
-### 4 — Create accounts and explore
-
-1. Click **Create a free account** on the landing page.
-2. Register as a **Donor** — log in and add a donation.
-3. Register as a **Shelter** — log in and submit a request for the same item type.
-4. The system matches them automatically within seconds.
-5. Register as a **Volunteer** — log in and claim the delivery task.
-6. Progress the task: Picked Up → In Transit → Delivered.
-7. Refresh the donor and shelter dashboards to see the updated status.
-
----
-
-## Project structure
-
-```
-blanket-run/
-├── README.md
-├── .gitignore
-│
-├── frontend/                     # Pure HTML/CSS/JS, no build step
-│   ├── index.html                # Landing page + auth modal
-│   ├── donor.html / donor.js     # Donor dashboard
-│   ├── shelter.html / shelter.js # Shelter dashboard
-│   ├── volunteer.html / volunteer.js  # Volunteer dashboard
-│   ├── style.css                 # Design system (winter theme)
-│   ├── config.js                 # ← set API_BASE here
-│   ├── api.js                    # Thin fetch wrapper; all backend calls go here
-│   ├── auth-ui.js                # Landing page auth modal + live stats
-│   └── common.js                 # Shared UI helpers (badge, alert, guard…)
-│
-└── backend/
-    ├── local_server.py           # ← LOCAL DEV: Flask + SQLite server
-    ├── blanket_run_local.db      # SQLite database (created on first run)
-    ├── src/
-    │   ├── app.py                # AWS Lambda handler (production)
-    │   └── domain.py             # Pure domain logic (shared by both)
-    ├── tests/
-    │   ├── test_domain.py        # Domain unit tests
-    │   └── test_api_views.py     # Task privacy + claim idempotency tests
-    ├── template.yaml             # AWS SAM / CloudFormation template
-    └── requirements.txt          # boto3 (AWS runtime dependency)
-```
-
----
-
-## Running the tests
+### 4. Run the tests
 
 ```powershell
 cd backend
-.\.venv\Scripts\Activate.ps1
 python -m unittest discover -s tests -v
+# Expected: 8 tests, 0 failures
 ```
 
-Expected output: **8 tests, 0 failures, 0 errors.**
+---
 
-The tests cover:
+## Vercel deployment (PostgreSQL on Neon)
 
-| Test file | What it checks |
-|---|---|
-| `test_domain.py` | Donation / request status transitions, quantity validation, pickup area privacy |
-| `test_api_views.py` | Task address privacy before/after claim, idempotent retry, duplicate-claim rejection (409) |
+### Step 1 — Create a Neon database
+
+1. Go to [neon.tech](https://neon.tech) and create a free account.
+2. Create a new project (any region).
+3. On the dashboard, copy the **Connection string**. It looks like:
+   ```
+   postgresql://user:password@ep-xxx.us-east-2.aws.neon.tech/neondb?sslmode=require
+   ```
+4. Initialise the schema once — run this from your local machine with the venv active:
+   ```powershell
+   $env:DATABASE_URL = "postgresql://user:password@ep-xxx..."
+   $env:JWT_SECRET   = "any-temporary-secret"
+   cd "C:\path\to\blanket-run"
+   .venv\Scripts\python -c "import sys; sys.path.insert(0,'api'); from index import init_db; init_db(); print('Schema created.')"
+   ```
+
+### Step 2 — Generate a JWT secret
+
+```powershell
+# PowerShell
+-join ((1..32) | ForEach-Object { '{0:x}' -f (Get-Random -Max 256) })
+```
+
+Or on any terminal:
+```bash
+openssl rand -hex 32
+```
+
+Save the output — you will paste it into Vercel next.
+
+### Step 3 — Import the repo into Vercel
+
+1. Go to [vercel.com/new](https://vercel.com/new).
+2. Click **Import Git Repository** → select `dogiparthianiruth/blanket-run`.
+3. On the configuration screen:
+   - **Framework Preset**: `Other`
+   - **Root Directory**: `.` (repo root — leave as default)
+   - **Build Command**: leave blank
+   - **Output Directory**: leave blank
+4. Before clicking Deploy, open **Environment Variables** and add:
+
+   | Name | Value | Environments |
+   |---|---|---|
+   | `DATABASE_URL` | `postgresql://...` (your Neon string) | Production, Preview, Development |
+   | `JWT_SECRET` | (your 32-char hex string) | Production, Preview, Development |
+   | `ALLOWED_ORIGIN` | `*` (tighten to your domain after first deploy) | Production, Preview, Development |
+
+5. Click **Deploy**.
+
+### Step 4 — Verify the deployment
+
+After deploy completes, open:
+
+```
+https://your-project.vercel.app/api/
+```
+
+Expected response:
+```json
+{"message": "Blanket Run API is running.", "mode": "vercel", "status": "ok"}
+```
+
+Then open `https://your-project.vercel.app` — you should see the landing page with live stats.
+
+### Step 5 — Tighten CORS (optional but recommended)
+
+Once your Vercel domain is confirmed, update `ALLOWED_ORIGIN` in Vercel environment variables to your exact domain, e.g. `https://blanket-run.vercel.app`, and redeploy.
+
+---
+
+## Environment variables reference
+
+| Variable | Required | Description |
+|---|---|---|
+| `DATABASE_URL` | Yes (Vercel) | PostgreSQL connection string from Neon |
+| `JWT_SECRET` | Yes (Vercel) | HS256 signing secret — min 32 random chars |
+| `ALLOWED_ORIGIN` | Recommended | CORS allowed origin — set to your Vercel domain |
+| `PORT` | Local only | Override port for `local_server.py` (default 5000) |
+
+All production variables are set in the **Vercel dashboard**, never in source code.
 
 ---
 
 ## API reference
 
-All endpoints are served at `http://localhost:5000` locally and at the API Gateway URL in production.
+All endpoints are served at `/api/*` on Vercel and at `http://localhost:5000` locally.
 
-### Public (no token required)
+### Public
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/auth/register` | Create a donor, shelter or volunteer account |
-| `POST` | `/auth/login` | Log in; returns `idToken` and user object |
-| `GET` | `/stats` | Live platform statistics |
+| `POST` | `/api/auth/register` | Create account (`donor`, `shelter`, `volunteer`) |
+| `POST` | `/api/auth/login` | Log in → returns `idToken` + user object |
+| `GET` | `/api/stats` | Live platform statistics |
 
-### Authenticated (Bearer token required)
+### Authenticated (`Authorization: Bearer <token>`)
 
 | Method | Path | Roles | Description |
 |---|---|---|---|
-| `GET` | `/me` | all | Current user profile |
-| `GET` | `/donations` | donor, shelter | Donor: own donations. Shelter: available (unmatched) supply listings |
-| `POST` | `/donations` | donor | Create a donation |
-| `GET` | `/donations/{id}` | donor, shelter | Get one donation |
-| `PATCH` | `/donations/{id}/status` | donor | Cancel an unmatched donation (`{"status":"cancelled"}`) |
-| `GET` | `/requests` | shelter | List own requests |
-| `POST` | `/requests` | shelter | Create a supply request |
-| `GET` | `/requests/{id}` | shelter | Get one request |
-| `PATCH` | `/requests/{id}/status` | shelter | Cancel an unmatched request |
-| `GET` | `/tasks/available` | volunteer | List unclaimed tasks (approximate locations) |
-| `GET` | `/tasks/mine` | volunteer | List own claimed/completed tasks (full addresses) |
-| `POST` | `/tasks/{id}/claim` | volunteer | Atomically claim a task |
-| `PATCH` | `/tasks/{id}/status` | volunteer | Advance: `picked_up` → `in_transit` → `delivered` |
+| `GET` | `/api/me` | all | Current user profile |
+| `GET` | `/api/donations` | donor, shelter | Donor: own donations. Shelter/volunteer: available supply |
+| `POST` | `/api/donations` | donor | Create a donation |
+| `GET` | `/api/donations/{id}` | donor, shelter | Get one donation |
+| `PATCH` | `/api/donations/{id}/status` | donor | Cancel unmatched donation |
+| `GET` | `/api/requests` | shelter | List own requests |
+| `POST` | `/api/requests` | shelter | Create a supply request |
+| `GET` | `/api/requests/{id}` | shelter | Get one request |
+| `PATCH` | `/api/requests/{id}/status` | shelter | Cancel unmatched request |
+| `GET` | `/api/tasks/available` | volunteer | List unclaimed tasks (coarse locations) |
+| `GET` | `/api/tasks/mine` | volunteer | List own tasks (full addresses) |
+| `POST` | `/api/tasks/{id}/claim` | volunteer | Atomically claim a task |
+| `PATCH` | `/api/tasks/{id}/status` | volunteer | Advance: `picked_up` → `in_transit` → `delivered` |
 
 ### Status progressions
 
@@ -154,81 +240,41 @@ Task:      available → assigned → picked_up → in_transit → delivered
 
 ---
 
-## Architecture
+## Architecture overview
+
+### Vercel (production)
+
+```
+Browser
+  │  HTTPS  (same domain)
+  ├── GET /             → Vercel CDN → frontend/index.html
+  ├── GET /style.css    → Vercel CDN → frontend/style.css
+  └── POST /api/...     → Vercel Python Function → api/index.py
+                                │
+                                └── psycopg2 → Neon PostgreSQL
+```
+
+Authentication flows entirely through the Flask function — the browser stores an HS256 JWT in `sessionStorage` and sends it as a `Bearer` token on every protected request. The function validates the signature and expiry before touching the database.
 
 ### Local development
 
 ```
 Browser (file:// or Live Server)
-    │  fetch()  │  Bearer JWT
-    ▼
-Flask (local_server.py : 5000)
-    │  sqlite3
-    ▼
-blanket_run_local.db  (single file, persists across restarts)
+  │  fetch()
+  └── http://localhost:5000/...  → Flask (backend/local_server.py)
+                                        │
+                                        └── sqlite3 → blanket_run_local.db
 ```
 
-**Authentication:** HS256 JWT signed with a secret generated on first `init_db()` and stored in the `config` table. PBKDF2-HMAC-SHA256 (260 000 iterations) for password storage. No external auth service required.
-
-**Duplicate-claim prevention:** `_db_lock` (a `threading.Lock`) combined with an `UPDATE … WHERE status='available' AND volunteer_id IS NULL` and a `changes()` check ensures exactly one volunteer can claim each task, even under concurrent requests.
-
-**Automatic matching:** When a donation or request is created, the server immediately tries to pair it with compatible open records of the opposite type, ordered by urgency. Partial quantities are supported — a donation of 10 can match a request of 5, leaving 5 still available.
-
-### Production (AWS — deploy when ready)
+### AWS path (preserved for future use)
 
 ```
 Browser
-    │  HTTPS  │  Cognito JWT
-    ▼
-API Gateway HTTP API
-    │  Lambda proxy
-    ▼
-Lambda (src/app.py)  ←── same domain logic as local
-    ├── DynamoDB (four tables)
-    └── Cognito User Pool (auth)
+  │  HTTPS  │  Cognito JWT
+  └── API Gateway → Lambda (backend/src/app.py) → DynamoDB
 ```
 
-The production Lambda handler (`src/app.py`) and the local Flask server (`local_server.py`) both import from `src/domain.py` and implement the same API contract. Switching from local to production requires only updating `API_BASE` in `frontend/config.js`.
-
----
-
-## Deploying to AWS
-
-Prerequisites: AWS CLI configured, AWS SAM CLI installed, an AWS account with billing alerts set.
-
-```powershell
-cd backend
-sam build
-sam deploy --guided
-```
-
-`sam deploy --guided` will ask for a stack name and region (default `ap-south-1`). After deployment it prints:
-
-```
-ApiBaseUrl = https://xxxx.execute-api.ap-south-1.amazonaws.com
-```
-
-Paste that URL into `frontend/config.js`:
-
-```js
-window.BLANKET_CONFIG = {
-  API_BASE: "https://xxxx.execute-api.ap-south-1.amazonaws.com",
-  LOCAL_MODE: false,
-};
-```
-
-Then host the `frontend/` folder via AWS Amplify Hosting, Netlify, or any static host, and update the `AllowedOrigin` SAM parameter to match the hosted URL.
-
----
-
-## Security notes
-
-- Passwords are hashed with PBKDF2-HMAC-SHA256 (260 000 iterations). Plaintext passwords are never stored or logged.
-- JWTs are signed HS256 locally and RS256 (Cognito) in production. The backend validates every token server-side; the frontend role guard is navigation-only.
-- Role and ownership checks are enforced per-request on the backend. A donor cannot see another donor's pickup address; a volunteer cannot advance another volunteer's task.
-- Exact pickup and delivery addresses are returned only to the volunteer who successfully claimed the task (`reveal_address=True`). All other callers receive only the coarse locality.
-- The local JWT secret is stored in the SQLite `config` table and is never written to source code or logs.
-- For production use: add email verification, rate limiting, token refresh, pagination, and tighten the Cognito password policy before public launch.
+The AWS Lambda handler and the Vercel Flask function implement the same API contract defined in `backend/API_CONTRACT.md`. Switching between them requires only updating `API_BASE` in `frontend/config.js`.
 
 ---
 
@@ -236,10 +282,11 @@ Then host the `frontend/` folder via AWS Amplify Hosting, Netlify, or any static
 
 | Symptom | Fix |
 |---|---|
-| `Cannot reach the server` in the browser | Start the backend: `python local_server.py` |
-| `API_BASE is not set` | Check `frontend/config.js` — `API_BASE` must be non-empty |
-| Landing page stats show an info banner | Backend not running; start it and reload |
-| `Please log in to continue` on a dashboard | Session expired or wrong role; log out and log in again |
-| PowerShell blocks `.ps1` activation | Run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` first |
-| Port 5000 already in use | `$env:PORT=5001; python local_server.py` and update `config.js` |
-| Want a fresh database | Stop the server, delete `backend/blanket_run_local.db`, restart |
+| `API_BASE is not set` in browser | Check `frontend/config.js` — `API_BASE` must not be empty |
+| Vercel function returns 503 `DB_NOT_CONFIGURED` | `DATABASE_URL` not set in Vercel environment variables |
+| Vercel function returns 503 `JWT_NOT_CONFIGURED` | `JWT_SECRET` not set in Vercel environment variables |
+| `Cannot reach the server` locally | Start backend: `cd backend && python local_server.py` |
+| Stats show info banner on landing page | Backend not running or `DATABASE_URL` not set |
+| PowerShell blocks `.ps1` activation | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` |
+| Port 5000 in use locally | `$env:PORT=5001; python local_server.py` and set `LOCAL_API` in `config.js` |
+| Schema errors on Neon after first deploy | Re-run `init_db()` — it uses `CREATE TABLE IF NOT EXISTS` and is safe to run repeatedly |
