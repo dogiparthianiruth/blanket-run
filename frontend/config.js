@@ -1,32 +1,27 @@
 /*
  * config.js — runtime API configuration for Blanket Run.
  *
- * HOW IT WORKS
- * ─────────────────────────────────────────────────────────────────────
  * Production (Vercel):
- *   Frontend and API are on the same domain.
- *   API_BASE = "/api"  (relative — no hardcoded hostname needed).
- *   The browser resolves /api/auth/login against whatever domain it
- *   is currently on, so the same build works on every Vercel preview
- *   URL and the final custom domain without any changes.
+ *   API_BASE = "/api"
  *
  * Local development:
- *   Set LOCAL_MODE = true to override API_BASE with localhost:5000
- *   (the Flask + SQLite dev server in backend/local_server.py).
- *   Set LOCAL_MODE = false when testing against the Vercel preview URL.
+ *   Set LOCAL_MODE = true for localhost:5000.
  *
- * NEVER put real credentials, secrets or AWS keys in this file.
- * This file is served publicly to every browser.
- * ─────────────────────────────────────────────────────────────────────
+ * The Google Client ID is public and safe to expose in frontend code.
+ * Never put a Google Client Secret, JWT secret, or database password here.
  */
 (function () {
-  var LOCAL_MODE = false; // ← set to true only for local SQLite dev server
+  var LOCAL_MODE = false;
 
-  var LOCAL_API  = "http://localhost:5000";
-  var PROD_API   = "/api";
+  var LOCAL_API = "http://localhost:5000";
+  var PROD_API = "/api";
+
+  var GOOGLE_CLIENT_ID =
+    "90202235879-hfk01fgoekl6pv2knhqqatt39s6dnpsh.apps.googleusercontent.com";
 
   window.BLANKET_CONFIG = {
-    API_BASE:   LOCAL_MODE ? LOCAL_API : PROD_API,
+    API_BASE: LOCAL_MODE ? LOCAL_API : PROD_API,
     LOCAL_MODE: LOCAL_MODE,
+    GOOGLE_CLIENT_ID: GOOGLE_CLIENT_ID
   };
 })();

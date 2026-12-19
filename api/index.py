@@ -40,6 +40,12 @@ try:
 except ImportError:
     raise SystemExit("Run: pip install psycopg2-binary")
 
+try:
+    from google.oauth2 import id_token as google_id_token
+    from google.auth.transport import requests as google_requests
+except ImportError:
+    raise SystemExit("Run: pip install google-auth")
+
 # ---------------------------------------------------------------------------
 # App + CORS
 # ---------------------------------------------------------------------------
@@ -53,6 +59,7 @@ CORS(app, resources={r"/*": {"origins": ALLOWED_ORIGIN}}, supports_credentials=T
 # ---------------------------------------------------------------------------
 DATABASE_URL    = os.environ.get("DATABASE_URL", "")
 JWT_SECRET_ENV  = os.environ.get("JWT_SECRET", "")
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 TOKEN_TTL       = 8 * 3600  # 8 hours
 
 # ---------------------------------------------------------------------------
@@ -138,16 +145,17 @@ def init_db():
     cur  = conn.cursor()
     cur.execute("""
         CREATE TABLE IF NOT EXISTS users (
-            user_id      TEXT PRIMARY KEY,
-            email        TEXT UNIQUE NOT NULL,
-            full_name    TEXT NOT NULL,
-            role         TEXT NOT NULL,
-            password     TEXT NOT NULL,
-            shelter_name TEXT,
-            location     TEXT,
-            phone        TEXT,
-            created_at   TEXT NOT NULL
-        );
+    user_id      TEXT PRIMARY KEY,
+    email        TEXT UNIQUE NOT NULL,
+    full_name    TEXT NOT NULL,
+    role         TEXT NOT NULL,
+    password     TEXT,
+    google_sub   TEXT UNIQUE,
+    shelter_name TEXT,
+    location     TEXT,
+    phone        TEXT,
+    created_at   TEXT NOT NULL
+);
 
         CREATE TABLE IF NOT EXISTS donations (
             donation_id        TEXT PRIMARY KEY,
@@ -639,6 +647,249 @@ def login():
     finally:
         cur.close(); conn.close()
 
+
+@app.route("/api/auth/google", methods=["POST"])
+def google_login():
+    body = request.get_json(force=True, silent=True) or {}
+
+    if not GOOGLE_CLIENT_ID:
+        raise ApiError(
+            503,
+            "GOOGLE_NOT_CONFIGURED",
+            "Google Sign-In is not configured."
+        )
+
+    credential = body.get("credential")
+
+    if not isinstance(credential, str) or not credential:
+        raise ApiError(
+            400,
+            "VALIDATION_ERROR",
+            "Google credential is required."
+        )
+
+    # Verify the Google ID token.
+    try:
+        idinfo = google_id_token.verify_oauth2_token(
+            credential,
+            google_requests.Request(),
+            GOOGLE_CLIENT_ID
+        )
+    except Exception:
+        raise ApiError(
+            401,
+            "INVALID_GOOGLE_TOKEN",
+            "Google Sign-In failed. Please try again."
+        )
+
+    if not idinfo.get("email_verified"):
+        raise ApiError(
+            401,
+            "EMAIL_NOT_VERIFIED",
+            "Your Google email must be verified."
+        )
+
+    google_sub = idinfo.get("sub")
+    email = str(idinfo.get("email", "")).strip().lower()
+    full_name = str(idinfo.get("name", "")).strip()
+
+    if not google_sub or not re.fullmatch(
+        r"[^\s@]+@[^\s@]+\.[^\s@]+", email
+    ):
+        raise ApiError(
+            401,
+            "INVALID_GOOGLE_ACCOUNT",
+            "Invalid Google account details."
+        )
+
+    if len(full_name) < 2:
+        full_name = email.split("@")[0][:80]
+
+    role = body.get("role")
+
+    conn = get_db()
+    cur = conn.cursor()
+
+    try:
+        # Check whether this Google account already exists.
+        cur.execute(
+            "SELECT * FROM users WHERE google_sub=%s",
+            (google_sub,)
+        )
+        row = cur.fetchone()
+
+        # If the Google identity is new, check for an existing
+        # email/password account and link the verified email.
+        if not row:
+            cur.execute(
+                "SELECT * FROM users WHERE email=%s FOR UPDATE",
+                (email,)
+            )
+            existing = cur.fetchone()
+
+            if existing:
+                if existing.get("google_sub") and (
+                    existing["google_sub"] != google_sub
+                ):
+                    raise ApiError(
+                        409,
+                        "GOOGLE_ACCOUNT_LINKED",
+                        "This email is linked to another Google account."
+                    )
+
+                cur.execute(
+                    """
+                    UPDATE users
+                    SET google_sub=%s
+                    WHERE user_id=%s
+                    """,
+                    (google_sub, existing["user_id"])
+                )
+                conn.commit()
+
+                cur.execute(
+                    "SELECT * FROM users WHERE user_id=%s",
+                    (existing["user_id"],)
+                )
+                row = cur.fetchone()
+
+        # First-time Google account: request registration details.
+        if not row:
+            if role not in {"donor", "shelter", "volunteer"}:
+                return jsonify({
+                    "needsRegistration": True,
+                    "email": email,
+                    "fullName": full_name
+                })
+
+            shelter_name = ""
+            location = ""
+            phone = ""
+
+            if role == "shelter":
+                shelter_name = require_text(
+                    body.get("shelterName") or full_name,
+                    "shelterName",
+                    minimum=2,
+                    maximum=100
+                )
+
+                location = require_text(
+                    body.get("location"),
+                    "location",
+                    minimum=5,
+                    maximum=200
+                )
+
+                phone = optional_text(
+                    body.get("phone"),
+                    "phone",
+                    maximum=25
+                )
+
+            user_id = str(uuid.uuid4())
+            now = utc_now()
+
+            try:
+                cur.execute(
+                    """
+                    INSERT INTO users (
+                        user_id,
+                        email,
+                        full_name,
+                        role,
+                        password,
+                        google_sub,
+                        shelter_name,
+                        location,
+                        phone,
+                        created_at
+                    )
+                    VALUES (
+                        %s, %s, %s, %s, NULL,
+                        %s, %s, %s, %s, %s
+                    )
+                    """,
+                    (
+                        user_id,
+                        email,
+                        full_name,
+                        role,
+                        google_sub,
+                        shelter_name,
+                        location,
+                        phone,
+                        now
+                    )
+                )
+
+                if role == "shelter":
+                    cur.execute(
+                        "UPDATE stats SET shelters=shelters+1 WHERE id=1"
+                    )
+
+                elif role == "volunteer":
+                    cur.execute(
+                        "UPDATE stats SET volunteers=volunteers+1 WHERE id=1"
+                    )
+
+                conn.commit()
+
+            except psycopg2.IntegrityError:
+                conn.rollback()
+                raise ApiError(
+                    409,
+                    "ACCOUNT_EXISTS",
+                    "An account with these details already exists."
+                )
+
+            cur.execute(
+                "SELECT * FROM users WHERE user_id=%s",
+                (user_id,)
+            )
+            row = cur.fetchone()
+
+        # Generate the same application JWT used by normal login.
+        now_ts = int(time.time())
+
+        payload = {
+            "sub": row["user_id"],
+            "email": row["email"],
+            "role": row["role"],
+            "iat": now_ts,
+            "exp": now_ts + TOKEN_TTL
+        }
+
+        token = jwt_sign(payload)
+
+        return jsonify({
+            "idToken": token,
+            "expiresIn": TOKEN_TTL,
+            "user": {
+                "userId": row["user_id"],
+                "email": row["email"],
+                "fullName": row["full_name"],
+                "role": row["role"]
+            }
+        })
+
+    except ApiError:
+        conn.rollback()
+        raise
+
+    except Exception:
+        conn.rollback()
+        app.logger.exception("google_login failed")
+
+        raise ApiError(
+            500,
+            "INTERNAL_ERROR",
+            "Google Sign-In could not be completed."
+        )
+
+    finally:
+        cur.close()
+        conn.close()
 
 @app.route("/api/me", methods=["GET"])
 @require_auth()
