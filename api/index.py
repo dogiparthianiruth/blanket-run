@@ -43,8 +43,10 @@ except ImportError:
 try:
     from google.oauth2 import id_token as google_id_token
     from google.auth.transport import requests as google_requests
-except ImportError:
-    raise SystemExit("Run: pip install google-auth")
+except ImportError as exc:
+    raise RuntimeError(
+        f"Google authentication dependency import failed: {exc}"
+    ) from exc
 
 # ---------------------------------------------------------------------------
 # App + CORS
