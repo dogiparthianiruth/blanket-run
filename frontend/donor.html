@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Donor dashboard – Blanket Run</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><div class="container">
+  <a class="brand" href="index.html">Blanket Run</a>
+  <button class="btn btn-sm btn-ghost" id="logout" type="button">Log out</button>
+</div></header>
+
+<div class="app">
+  <nav class="side" aria-label="Donor sections">
+    <a href="#overview" aria-current="true">Overview</a><a href="#new">Add donation</a>
+    <a href="#history">Donation history</a><a href="#profile">Profile</a>
+  </nav>
+
+  <main class="main" id="main">
+    <div id="alerts" role="status" aria-live="polite"></div>
+
+    <section id="overview">
+      <h1>Your donations</h1>
+      <div class="stats">
+        <div class="card"><b id="statTotal">–</b>Total</div>
+        <div class="card"><b id="statAvailable">–</b>Available</div>
+        <div class="card"><b id="statClaimed">–</b>Claimed</div>
+        <div class="card"><b id="statDelivered">–</b>Delivered</div>
+      </div>
+    </section>
+
+    <section id="new">
+      <h2>Add a donation</h2>
+      <form id="donationForm" class="card" novalidate>
+        <div class="row">
+          <div class="field"><label for="itemType">Item type</label>
+            <select id="itemType" required><option value="">Choose…</option><option>Blanket</option><option>Jacket</option><option>Sweater</option><option>Socks</option><option>Gloves and hats</option><option>Other</option></select><span class="err"></span></div>
+          <div class="field"><label for="quantity">Quantity</label><input id="quantity" type="number" min="1" max="500" step="1" required><span class="err"></span></div>
+          <div class="field"><label for="condition">Condition</label>
+            <select id="condition" required><option value="">Choose…</option><option value="new">New</option><option value="good">Good</option><option value="fair">Fair</option></select><span class="err"></span></div>
+        </div>
+        <div class="field"><label for="pickupLocation">Pickup address</label><input id="pickupLocation" autocomplete="street-address" required><span class="err"></span></div>
+        <div class="field"><label for="description">Description (optional)</label><textarea id="description" rows="3" maxlength="500"></textarea></div>
+        <button class="btn" id="donationSubmit" type="submit">Add donation</button>
+      </form>
+    </section>
+
+    <section id="history">
+      <h2>Donation history and status</h2>
+      <div id="historyState"></div>
+      <div class="tablewrap" id="historyWrap" hidden>
+        <table><thead><tr><th>Item</th><th>Qty</th><th>Condition</th><th>Pickup</th><th>Status</th><th>Created</th><th><span class="skip">Actions</span></th></tr></thead>
+        <tbody id="historyBody"></tbody></table>
+      </div>
+    </section>
+
+    <section id="profile">
+      <h2>Profile</h2>
+      <div class="card" id="profileCard"><div class="spinner" role="status"></div></div>
+    </section>
+  </main>
+</div>
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script src="donor.js"></script>
+</body>
+</html>

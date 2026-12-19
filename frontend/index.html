@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blanket Run – Donate warmth. Deliver hope.</title>
+<meta name="description" content="Blanket Run connects donors, shelters and volunteers to get winter essentials to people who need them.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><div class="container">
+  <a class="brand" href="index.html">Blanket Run</a>
+  <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="navList">Menu</button>
+  <nav aria-label="Primary"><ul id="navList">
+    <li><a href="#problem">The need</a></li><li><a href="#roles">Get involved</a></li>
+    <li><a href="#how">How it works</a></li><li><a href="#impact">Impact</a></li>
+    <li><button class="btn btn-sm" data-auth="login">Log in</button></li>
+  </ul></nav>
+</div></header>
+
+<main id="main">
+<section class="hero"><div class="container">
+  <h1>Donate warmth. Deliver hope.</h1>
+  <p>Winter is hardest on people without shelter. Blanket Run puts donors, shelters and volunteers on one platform so a spare jacket reaches someone who needs it tonight.</p>
+  <div class="actions">
+    <button class="btn" data-auth="register">Create an account</button>
+    <a class="btn btn-ghost" href="#how">See how it works</a>
+  </div>
+</div></section>
+
+<section id="problem"><div class="container grid">
+  <div><h2>Supplies and need rarely meet</h2>
+  <p>People want to give blankets and coats. Shelters run short. Volunteers are ready to help. But offers and requests sit in separate group chats and spreadsheets, so winter supplies go unused while people stay cold.</p></div>
+  <div><h2>One shared list, one clear route</h2>
+  <p>Donors list what they have and where to collect it. Shelters post what they need and how urgently. Volunteers claim a pickup and report each leg of the delivery, so everyone sees the same status.</p></div>
+</div></section>
+
+<section id="roles" class="alt"><div class="container">
+  <h2>Choose how you want to help</h2>
+  <div class="grid">
+    <a class="card role" href="donor.html"><h3>Donor</h3><p>List blankets, jackets and other essentials, then follow them to delivery.</p><span class="btn btn-sm">Open donor dashboard</span></a>
+    <a class="card role" href="shelter.html"><h3>Shelter</h3><p>Request supplies with quantities and urgency, and track what is on its way.</p><span class="btn btn-sm">Open shelter dashboard</span></a>
+    <a class="card role" href="volunteer.html"><h3>Volunteer</h3><p>Claim a pickup near you and update the delivery as you go.</p><span class="btn btn-sm">Open volunteer dashboard</span></a>
+  </div>
+</div></section>
+
+<section id="how"><div class="container">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><strong>A donor lists items.</strong> Item type, quantity, condition and pickup address.</li>
+    <li><strong>A shelter posts a request.</strong> Quantity needed and how urgent it is.</li>
+    <li><strong>A volunteer claims the delivery.</strong> Only one volunteer can hold each task.</li>
+    <li><strong>Status updates as it moves.</strong> Assigned, Picked Up, In Transit, Delivered.</li>
+  </ol>
+</div></section>
+
+<section id="impact" class="alt"><div class="container">
+  <h2>Impact so far</h2>
+  <div class="grid" id="impactStats" aria-live="polite"><div class="spinner" role="status"><span class="skip">Loading statistics</span></div></div>
+</div></section>
+</main>
+
+<footer class="foot"><div class="container">
+  <p><strong>Blanket Run</strong> – Donate warmth. Deliver hope.</p>
+  <p>Built for WeMakeDevs Winter Hacks 2026 with AWS.</p>
+</div></footer>
+
+<div class="modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle" hidden>
+  <div class="card">
+    <h2 id="authTitle">Log in</h2>
+    <div id="authAlert" role="alert"></div>
+    <form id="authForm" novalidate>
+      <div class="field" data-reg hidden><label for="fullName">Full name</label><input id="fullName" autocomplete="name"><span class="err"></span></div>
+      <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" required><span class="err"></span></div>
+      <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="8" required><span class="err"></span></div>
+      <div class="field" data-reg hidden><label for="role">I am a</label>
+        <select id="role"><option value="donor">Donor</option><option value="shelter">Shelter</option><option value="volunteer">Volunteer</option></select></div>
+      <div class="field" data-reg data-shelter hidden><label for="shelterName">Shelter name</label><input id="shelterName" autocomplete="organization"><span class="err"></span></div>
+      <div class="field" data-reg data-shelter hidden><label for="shelterLocation">Shelter address / location</label><input id="shelterLocation" autocomplete="street-address"><span class="err"></span></div>
+      <div class="field" data-reg data-shelter hidden><label for="shelterPhone">Contact phone (optional)</label><input id="shelterPhone" type="tel" autocomplete="tel"><span class="err"></span></div>
+      <button class="btn" id="authSubmit" type="submit">Log in</button>
+      <button class="btn btn-ghost" id="authSwitch" type="button" style="color:var(--navy)">Create account instead</button>
+      <button class="btn btn-ghost" id="authClose" type="button" style="color:var(--navy)">Close</button>
+    </form>
+  </div>
+</div>
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script src="auth-ui.js"></script>
+</body>
+</html>

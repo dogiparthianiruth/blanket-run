@@ -1,0 +1,19 @@
+.DS_Store
+Thumbs.db
+.vscode/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# AWS SAM
+.aws-sam/
+samconfig.toml
+
+# Local secrets and environment files
+.env
+.env.*
+!.env.example
